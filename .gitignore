@@ -1,0 +1,5 @@
+.env
+node_modules/
+*.log
+# AWS SSH keys: never in the repo
+*.pem
