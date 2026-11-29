@@ -1,6 +1,6 @@
 # EC2 golden-kafka (t3.small, 2 GB RAM + 2 GB swap).
 # Kafka in KRaft mode (no Zookeeper), 1 broker, plus Kafka UI.
-# The consumers and ms-payments are added to this file in the next steps.
+# Kafka UI, the three consumers and (next step) ms-payments run here too.
 #
 # Listeners:
 #   INTERNAL  kafka:29092         -> containers on this host (consumers, ms-payments, Kafka UI)
@@ -84,6 +84,51 @@ services:
       SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD}
       JAVA_OPTS: "-Xms128m -Xmx256m"
     mem_limit: 400m
+
+  # ---- Consumers (Node.js). Same image, one service per consumer group. ----
+  # Each one forwards events to its own Lambda using the EC2 instance role.
+  c-logs:
+    build: ..
+    container_name: c-logs
+    command: ["node", "src/consumers/logs.js"]
+    restart: unless-stopped
+    depends_on: &consumer-deps
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      AWS_REGION: us-east-1
+      LOG_WRITER_FUNCTION: ${LOG_WRITER_FUNCTION}
+      NODE_OPTIONS: "--max-old-space-size=96"
+    mem_limit: 128m
+
+  c-compras:
+    build: ..
+    container_name: c-compras
+    command: ["node", "src/consumers/purchases.js"]
+    restart: unless-stopped
+    depends_on: *consumer-deps
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      AWS_REGION: us-east-1
+      PURCHASES_FUNCTION: ${PURCHASES_FUNCTION}
+      NODE_OPTIONS: "--max-old-space-size=96"
+    mem_limit: 128m
+
+  c-desbloqueo:
+    build: ..
+    container_name: c-desbloqueo
+    command: ["node", "src/consumers/unlock.js"]
+    restart: unless-stopped
+    depends_on: *consumer-deps
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      AWS_REGION: us-east-1
+      UNLOCK_FUNCTION: ${UNLOCK_FUNCTION}
+      NODE_OPTIONS: "--max-old-space-size=96"
+    mem_limit: 128m
 
 volumes:
   kafka-data:

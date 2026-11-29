@@ -1,0 +1,18 @@
+{
+  "name": "golden-oddjobs-consumers",
+  "version": "1.0.0",
+  "description": "Kafka consumers for Golden-Oddjobs: each one listens with its own group and forwards events to a Lambda.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start:logs": "node src/consumers/logs.js",
+    "start:purchases": "node src/consumers/purchases.js",
+    "start:unlock": "node src/consumers/unlock.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-lambda": "3.645.0",
+    "kafkajs": "2.2.4"
+  }
+}
