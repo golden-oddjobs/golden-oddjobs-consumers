@@ -1,0 +1,47 @@
+# CI/CD: tests on a GitHub-hosted runner, then rebuild the three consumers on the Kafka EC2
+# through its self-hosted runner (label "kafka").
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+
+  deploy:
+    needs: test
+    runs-on: [self-hosted, kafka]
+    steps:
+      - name: Pull the new code
+        run: |
+          cd ~/golden-oddjobs-consumers
+          git pull --ff-only
+
+      - name: Rebuild and restart the consumers
+        working-directory: /home/ec2-user/golden-oddjobs-consumers/infra
+        run: docker compose up -d --build c-logs c-compras c-desbloqueo
+
+      - name: Check every consumer joined its group
+        working-directory: /home/ec2-user/golden-oddjobs-consumers/infra
+        run: |
+          sleep 20
+          for c in c-logs c-compras c-desbloqueo; do
+            docker compose logs --since 3m "$c" | grep -q "listening on" || { docker compose logs --tail 30 "$c"; exit 1; }
+          done
+          echo "All consumers are listening"
