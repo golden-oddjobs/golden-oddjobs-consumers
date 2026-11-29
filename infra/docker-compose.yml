@@ -1,6 +1,6 @@
 # EC2 golden-kafka (t3.small, 2 GB RAM + 2 GB swap).
 # Kafka in KRaft mode (no Zookeeper), 1 broker, plus Kafka UI.
-# Kafka UI, the three consumers and (next step) ms-payments run here too.
+# Kafka UI, the three consumers and ms-payments run here too.
 #
 # Listeners:
 #   INTERNAL  kafka:29092         -> containers on this host (consumers, ms-payments, Kafka UI)
@@ -129,6 +129,32 @@ services:
       UNLOCK_FUNCTION: ${UNLOCK_FUNCTION}
       NODE_OPTIONS: "--max-old-space-size=96"
     mem_limit: 128m
+
+  # ---- ms-payments (Spring Boot): simulated gateway, publishes to the "pagos" topic ----
+  # Code: repo ms-goldenoddjobs-payments, cloned next to this repo (~/ms-goldenoddjobs-payments).
+  ms-payments:
+    build: ../../ms-goldenoddjobs-payments
+    container_name: ms-payments
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+    ports:
+      - "8084:8084"
+    environment:
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL}
+      SUPABASE_DB_USER: ${SUPABASE_DB_USER}
+      SUPABASE_DB_PASSWORD: ${SUPABASE_DB_PASSWORD}
+      AWS_REGION: us-east-1
+      COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID}
+      COGNITO_APP_CLIENT_ID: ${COGNITO_APP_CLIENT_ID}
+      API_SECRET: ${API_SECRET}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REQUESTS_SERVICE_URL: ${REQUESTS_SERVICE_URL}
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:+UseSerialGC"
+    mem_limit: 420m
 
 volumes:
   kafka-data:
