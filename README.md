@@ -58,6 +58,8 @@ flowchart TB
 
 Las credenciales de AWS no van en el `.env`: los consumers usan el rol de la instancia (`LabInstanceProfile`, IMDSv2 con hop limit 2).
 
+El bootstrap de [`golden-oddjobs-infra`](https://github.com/golden-oddjobs/golden-oddjobs-infra) automatiza estos pasos en una EC2 nueva:
+
 ```bash
 cd ~/golden-oddjobs-consumers/infra
 cp .env.example .env    # IP privada, usuario de Kafka UI, nombres de Lambdas, Supabase, Cognito, API_SECRET
